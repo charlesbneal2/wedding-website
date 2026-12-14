@@ -1,0 +1,176 @@
+/* RSVP page: "An evening at Kim Son" (mockup #10). Shown to signed-in admins until launch. */
+.evening-page {
+  --cocoa: #3b2620;
+  --gold: #d4b26a;
+  --rose-paper: #f6e4df;
+  --rose-ink: #f2d9d4;
+  --label: #6b3a2a;
+  --wine: #6b1a35;
+  --error: #9b2c2c;
+  display: block;
+  min-height: 100svh;
+  padding: 0;
+  background: var(--cocoa);
+  color: var(--rose-ink);
+}
+.evening { min-height: 100svh; font-family: var(--font-body); }
+.preview-ribbon {
+  margin: 0;
+  padding: .5rem 1rem;
+  background: var(--gold);
+  color: var(--cocoa);
+  font-size: .8rem;
+  text-align: center;
+}
+.evening-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 64px;
+  align-items: flex-start;
+  max-width: calc(1120px + 2 * 56px);
+  margin: 0 auto;
+  padding: 72px 56px;
+}
+.evening-details { flex: 1 1 380px; display: flex; flex-direction: column; gap: 32px; }
+.evening-names { display: flex; align-items: center; gap: 24px; }
+.evening-names img {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.evening-names p { margin: 0; color: var(--gold); font: 400 58px/1.05 var(--font-display); }
+.evening h1 { margin: 0; color: #fbeee9; font: 400 50px/1.08 Marcellus, 'Times New Roman', serif; }
+.evening dl { margin: 0; border-top: 1px solid rgb(212 178 106 / 45%); }
+.evening dl div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 20px;
+  padding: 18px 0;
+  border-bottom: 1px solid rgb(212 178 106 / 45%);
+}
+.evening dt { color: var(--gold); font: 400 22px Marcellus, 'Times New Roman', serif; }
+.evening dt.evening-time { font-size: 26px; white-space: nowrap; }
+.evening dd { margin: 0; font-size: 17px; line-height: 1.55; }
+.evening-map { align-self: flex-start; color: var(--gold); font-size: 15px; }
+
+.evening-card {
+  flex: 1 1 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 96px 44px 48px;
+  border-radius: 220px 220px 6px 6px;
+  background: var(--rose-paper);
+  color: var(--cocoa);
+}
+.evening-card-head { text-align: center; }
+.evening-card-head p { margin: 0 0 6px; color: var(--label); font: 400 14px Marcellus, 'Times New Roman', serif; letter-spacing: .2em; text-transform: uppercase; }
+.evening-card-head h2 { margin: 0; font: 400 40px Marcellus, 'Times New Roman', serif; }
+.evening-form { display: flex; flex-direction: column; gap: 20px; }
+.evening-lead, .evening-for { margin: 0; font-size: 16px; line-height: 1.55; text-align: center; }
+.evening-note { margin: 0; font-size: 15px; line-height: 1.55; }
+.evening-note.error { color: var(--error); }
+
+.evening-card .f {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--label);
+  font: 400 13px Marcellus, 'Times New Roman', serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.evening-card .t {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #d8b7ae;
+  border-radius: 0;
+  background: #fff8f5;
+  color: var(--cocoa);
+  font: 400 16px var(--font-body); /* 16px stops iOS zooming on focus */
+}
+.evening-card textarea.t { height: 84px; padding: 10px 14px; resize: vertical; }
+/* Focus thickens the border without moving the text, like the address form. */
+.evening-card .t:focus { outline: none; border: 2px solid var(--wine); padding: 0 13px; }
+.evening-card textarea.t:focus { padding: 9px 13px; }
+.evening-two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; }
+.evening-two:not(:has([data-party])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.evening-two:has([data-party][hidden]) { grid-template-columns: minmax(0, 1fr); }
+
+.evening-attend, .evening-choices { margin: 0; padding: 0; border: 0; min-width: 0; }
+.evening-attend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.evening-attend label, .evening-choices label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 1px solid #c9a39a;
+  font-size: 15px;
+  cursor: pointer;
+}
+.evening-attend label { justify-content: center; text-align: center; }
+.evening-attend label:has(:checked), .evening-choices label:has(:checked) { border-color: var(--cocoa); background: var(--cocoa); color: var(--rose-paper); }
+.evening-attend label:has(:focus-visible), .evening-choices label:has(:focus-visible) { outline: 2px solid var(--wine); outline-offset: 2px; }
+.evening-attend input, .evening-choices input { accent-color: var(--gold); }
+.evening-choices { display: flex; flex-direction: column; gap: 10px; }
+.evening-choices legend { margin-bottom: 10px; padding: 0; font-size: 16px; }
+
+.evening-btn {
+  min-height: 54px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--wine);
+  color: #fbeee9;
+  font: 400 15px var(--font-body);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color .18s;
+}
+.evening-btn:hover { background: var(--cocoa); }
+.evening-btn:disabled { cursor: default; }
+.evening-btn:focus-visible, .evening-link:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+.evening-link {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font: 400 15px var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  cursor: pointer;
+}
+.evening-for .evening-link { min-height: 0; font-size: 14px; }
+.evening-card a { color: inherit; }
+
+.evening-thanks { display: grid; justify-items: center; gap: 16px; padding: 24px 0; text-align: center; }
+.evening-thanks:focus { outline: none; }
+.evening-thanks .evening-thanks-title { margin: 0; font: 400 36px Marcellus, 'Times New Roman', serif; white-space: nowrap; }
+.evening-thanks p { margin: 0; font-size: 17px; line-height: 1.55; }
+
+@media (max-width: 600px) {
+  .evening-cols { gap: 40px; padding: 40px 20px; }
+  .evening-names { gap: 18px; }
+  .evening-names img { width: 104px; height: 104px; }
+  .evening-names p { font-size: 44px; }
+  .evening h1 { font-size: 34px; }
+  .evening dl div { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; }
+  .evening dt { font-size: 19px; }
+  .evening dt.evening-time { font-size: 21px; }
+  .evening dd { font-size: 16px; }
+  .evening-card { flex-basis: 100%; padding: 28vw 22px 32px; border-radius: 50vw 50vw 6px 6px; }
+  .evening-card-head h2 { font-size: 34px; }
+  .evening-attend label { padding: 0 6px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .evening-two { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .evening-page *, .evening-page *::before, .evening-page *::after { animation: none !important; transition: none !important; }
+}

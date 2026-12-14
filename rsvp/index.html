@@ -13,11 +13,15 @@
 <link rel="icon" href="/assets/favicon.svg?v=mangosteen" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400&amp;family=Marcellus&amp;family=Pinyon+Script&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/rsvp/rsvp.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+<script src="/script.js" defer></script>
 </head>
 <body class="placeholder-page">
-<main class="placeholder-content">
+<!-- Guests see this until RSVPs open. Signed-in admins see the evening page below instead. -->
+<main class="placeholder-content" data-rsvp-holding>
   <img class="placeholder-photo"
        src="/assets/img/sofa.jpg"
        srcset="/assets/img/sofa-800.jpg 600w, /assets/img/sofa.jpg 1200w"
@@ -26,5 +30,86 @@
        alt="Charles seated on the floor in front of Trisa on a sofa">
   <p>RSVP opens soon</p>
 </main>
+
+<div class="evening" data-rsvp-preview hidden>
+  <p class="preview-ribbon">Admin preview · guests still see "RSVP opens soon"</p>
+  <main class="evening-cols">
+    <div class="evening-details">
+      <div class="evening-names">
+        <img src="/assets/img/ring-800.jpg" width="533" height="800" alt="Trisa's ring against Charles's white shirt">
+        <p>Trisa &amp;<br>Charles</p>
+      </div>
+      <h1>An evening at Kim Son, and a seat saved for you</h1>
+      <dl>
+        <div><dt class="evening-time">5:00 PM</dt><dd>Saturday, June 26, 2027<br>The celebration begins</dd></div>
+        <div><dt>Where</dt><dd>Kim Son Restaurant<br>10603 Bellaire Blvd, Houston, TX 77072</dd></div>
+        <div><dt>Wear</dt><dd>Cocktail attire</dd></div>
+        <div><dt>Reply</dt><dd>By Wednesday, May 26, 2027</dd></div>
+      </dl>
+      <a class="evening-map" href="https://maps.google.com/?q=Kim+Son+Restaurant+10603+Bellaire+Blvd+Houston" target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>
+
+    <section class="evening-card" aria-labelledby="reply-heading">
+      <div class="evening-card-head">
+        <p>Répondez s'il vous plaît</p>
+        <h2 id="reply-heading">Your reply</h2>
+      </div>
+
+      <form class="evening-form" data-rsvp-find>
+        <p class="evening-lead">Let's find your invitation.</p>
+        <div data-by-email>
+          <label class="f" for="find-email">Email</label>
+          <input class="t" id="find-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="evening-form" data-by-name hidden>
+          <p class="evening-note" data-email-miss hidden>We couldn't find that email. Try the last name and ZIP code your invitation was mailed to.</p>
+          <div class="evening-two">
+            <div><label class="f" for="find-last">Last name</label><input class="t" id="find-last" name="last_name" autocomplete="family-name" required disabled></div>
+            <div><label class="f" for="find-zip">ZIP / Postal code</label><input class="t" id="find-zip" name="zip" autocomplete="postal-code" required disabled></div>
+          </div>
+        </div>
+        <fieldset class="evening-choices" data-choices hidden>
+          <legend>Which invitation is yours?</legend>
+        </fieldset>
+        <p class="evening-note error" data-miss role="alert" hidden>We couldn't find your invitation. Check the spelling, or email us at <a href="mailto:charlesbneal2@gmail.com">charlesbneal2@gmail.com</a> and we'll sort it out.</p>
+        <p class="evening-note error" data-error role="alert" hidden>Something went wrong. Please try again or email us at <a href="mailto:charlesbneal2@gmail.com">charlesbneal2@gmail.com</a>.</p>
+        <button class="evening-btn" type="submit">Find my invitation</button>
+        <button class="evening-link" type="button" data-use-name>Use last name and ZIP instead</button>
+      </form>
+
+      <form class="evening-form" data-form="rsvp" hidden>
+        <p class="evening-for">Replying for <strong data-household></strong> <button class="evening-link" type="button" data-not-you>Not you?</button></p>
+        <div><label class="f" for="rsvp-name">Name</label><input class="t" id="rsvp-name" name="name" autocomplete="name" required maxlength="200"></div>
+        <div><label class="f" for="rsvp-email">Email</label><input class="t" id="rsvp-email" name="email" type="email" autocomplete="email" required maxlength="254"></div>
+        <fieldset class="evening-attend">
+          <legend class="visually-hidden">Will you attend?</legend>
+          <label><input type="radio" name="attending" value="yes" required>Joyfully accepts</label>
+          <label><input type="radio" name="attending" value="no">Regretfully declines</label>
+        </fieldset>
+        <div class="evening-form" data-if-attending>
+          <div class="evening-two">
+            <div data-party><label class="f" for="rsvp-party">Guests</label><select class="t" id="rsvp-party" name="party"></select></div>
+            <div><label class="f" for="rsvp-guests">Names</label><input class="t" id="rsvp-guests" name="guest_names" maxlength="500"></div>
+          </div>
+          <div><label class="f" for="rsvp-dietary">For the kitchen</label><input class="t" id="rsvp-dietary" name="dietary" placeholder="Allergies or dietary needs" maxlength="500"></div>
+        </div>
+        <div><label class="f" for="rsvp-note">A toast, a wish or a note</label><textarea class="t" id="rsvp-note" name="note" maxlength="2000"></textarea></div>
+        <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <p class="evening-note error" data-error role="alert" hidden>Something went wrong. Please try again or email us at <a href="mailto:charlesbneal2@gmail.com">charlesbneal2@gmail.com</a>.</p>
+        <button class="evening-btn" type="submit">Send my reply</button>
+      </form>
+
+      <div class="evening-thanks" data-rsvp-thanks role="status" tabindex="-1" hidden>
+        <div class="address-thanks-heading">
+          <span class="address-thanks-cat" aria-hidden="true"><img src="/assets/img/cat-gray-dance.png" width="128" height="32" alt=""></span>
+          <p class="evening-thanks-title">Thank you!</p>
+          <span class="address-thanks-cat address-thanks-cat-orange" aria-hidden="true"><img src="/assets/img/cat-orange-dance.png" width="128" height="32" alt=""></span>
+        </div>
+        <p data-thanks-detail></p>
+        <button class="evening-link" type="button" data-change-reply>Change my reply</button>
+      </div>
+    </section>
+  </main>
+</div>
 </body>
 </html>

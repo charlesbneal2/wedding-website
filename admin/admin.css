@@ -110,3 +110,21 @@ tbody tr:hover { background: rgb(255 255 255 / 45%); }
   td.actions { display: flex; gap: .6rem; padding: .25rem 0 0; }
   td.actions .btn { flex: 1; padding: .6rem .7rem; }
 }
+
+/* Tabs, RSVP summary, replaced replies, and the new-household row. */
+.tabs { display: flex; justify-content: center; gap: .5rem; margin: -1rem 0 1.5rem; }
+.tabs a { padding: .4rem 1rem; border-bottom: 2px solid transparent; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; }
+.tabs a[aria-current="page"] { border-bottom-color: var(--purple); color: var(--purple); }
+.summary { margin: 0 0 .5rem; font-weight: 700; }
+td.household { padding: .35rem .75rem; font-weight: 700; }
+td select { min-width: 5rem; padding: .45rem .5rem; border: 1px solid transparent; border-radius: 0; background: transparent; color: inherit; font: 400 1rem/1.5 var(--font-body); }
+td select:hover { border-color: var(--line); }
+td select:focus { border-color: var(--berry); background: #fff; }
+td select.changed { background: #fbf1cf; border-color: #d9b94c; }
+td input[type="number"] { min-width: 4.5rem; width: 4.5rem; }
+tr.replaced td { opacity: .55; }
+tr.new { background: #fbf1cf; }
+@media (max-width: 700px) {
+  td select { width: 100%; padding: .6rem .65rem; border-color: var(--line); background: rgb(255 255 255 / 68%); font-size: 16px; }
+  td input[type="number"] { width: 100%; }
+}

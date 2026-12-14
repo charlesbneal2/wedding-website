@@ -305,6 +305,48 @@ textarea { min-height: 6rem; resize: vertical; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .choice { display: flex !important; align-items: center; gap: .6rem; font-weight: 400 !important; padding: .35rem 0; }
 .choice input { width: 1.2rem; height: 1.2rem; accent-color: var(--rose); flex-shrink: 0; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Dancing cats beside "Thank you!" (Save the Date and RSVP confirmations). */
+.address-thanks-heading {
+  --dance-frame: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) max-content minmax(0, 8rem);
+  align-items: center;
+  gap: clamp(.25rem, 1vw, 1rem);
+  width: 100%;
+  max-width: max-content;
+  animation: cat-dance .56s step-end infinite;
+}
+.address-thanks-cat {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.address-thanks-cat img {
+  display: block;
+  width: 400%;
+  max-width: none;
+  height: 100%;
+  image-rendering: pixelated;
+  transform: translateX(calc(var(--dance-frame) * -25%));
+}
+.address-thanks-cat-orange { transform: scaleX(-1); }
+@keyframes cat-dance {
+  0% { --dance-frame: 0; }
+  25% { --dance-frame: 1; }
+  50% { --dance-frame: 2; }
+  75%, 100% { --dance-frame: 3; }
+}
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .error { background: var(--blush); color: var(--ink); padding: .75rem 1rem; border-radius: 2px; margin: 1rem 0 0; }
 form .btn { margin-top: .5rem; width: 100%; }

@@ -35,21 +35,24 @@
 
 <main id="app" hidden>
   <h1 class="brand">Trisa &amp; Charles</h1>
-  <p class="kicker">Mailing addresses</p>
+  <p class="kicker" id="kicker">Mailing addresses</p>
+  <nav class="tabs" aria-label="Tables">
+    <a href="#addresses">Addresses</a>
+    <a href="#rsvps">RSVPs</a>
+  </nav>
   <div class="bar">
-    <h2>Addresses <span id="count"></span></h2>
+    <h2><span id="title">Addresses</span> <span id="count"></span></h2>
     <input id="filter" type="search" placeholder="Filter by any text" aria-label="Filter rows">
-    <a class="btn secondary small" href="/save-the-date/">Save the date page</a>
+    <button class="btn small" id="add" type="button">Add household</button>
+    <a class="btn secondary small" id="page-link" href="/save-the-date/">Save the date page</a>
     <button class="btn secondary small" id="refresh" type="button">Refresh</button>
     <button class="btn secondary small" id="logout" type="button">Sign out</button>
   </div>
+  <p class="summary" id="summary" role="status" hidden></p>
   <p class="msg" id="msg" role="status"></p>
-  <div class="scroll" tabindex="0" role="region" aria-label="Mailing addresses table">
+  <div class="scroll" id="table-region" tabindex="0" role="region" aria-label="Addresses table">
     <table>
-      <thead><tr>
-        <th>Received</th><th>Name</th><th>Email</th><th>Street</th><th>Apt / Unit</th>
-        <th>City</th><th>State</th><th>ZIP</th><th>Country</th><th></th>
-      </tr></thead>
+      <thead><tr id="head"></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>

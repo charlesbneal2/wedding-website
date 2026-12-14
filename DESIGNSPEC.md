@@ -30,7 +30,7 @@ experiments or add navigation, decoration, or motion without a clear purpose.
 | `/` | One original armchair photograph and the work-in-progress message below |
 | `/save-the-date/` | Selected automatic curtain entrance A, three stacked photographs, and the cream mailing-address form |
 | `/save-the-date/#address` | Opens directly at the form, then clears the fragment so refresh restarts the entrance |
-| `/rsvp/` | Its existing sofa photograph and only the message "RSVP opens soon" |
+| `/rsvp/` | Guests: the sofa photograph and "RSVP opens soon". Signed-in admins: the RSVP page preview (below) |
 | `/save-the-date/mangosteen-preview.html` | Separate animation experiment; not part of the selected guest experience and never submits addresses |
 
 ### Home
@@ -52,9 +52,37 @@ Visible copy is exactly:
 
 Retain `assets\img\sofa.jpg` and its `sofa-800.jpg` responsive variant.
 Use the same typography and holding-page layout as home.
-The previous event details, reply deadline, opening-month notice, and hidden
-RSVP form were removed from the current page; they are not merely hidden.
-A complete RSVP interface is future work, not part of this approved release.
+Guests still see only this holding view.
+
+### RSVP page (admin-only preview until launch)
+
+Approved Dec 13, 2026: Design canvas mockup #10, "An evening at Kim Son".
+Until launch, `/rsvp/` shows it only when a Supabase admin session exists
+(sign in at `/admin/` first), with a gold "Admin preview" ribbon; everyone else
+gets the holding view above. At launch the page either moves to `/` or `/`
+redirects to `/rsvp/`, decided then, together with the LAUNCH block in
+`supabase/schema.sql`.
+
+- Left: ring photo (`ring-800.jpg`) in a 132px gold circle beside "Trisa & /
+  Charles" in Pinyon Script; headline "An evening at Kim Son, and a seat saved
+  for you" (Marcellus 50px); details list 5:00 PM / Where / Wear / Reply with
+  gold Marcellus labels; "Open in Google Maps".
+- Right: rose-paper card with a 220px arched top (a full semicircle on phones):
+  "Répondez s'il vous plaît" / "Your reply".
+- Step 1, "Let's find your invitation.": Email, then (on a miss or via "Use
+  last name and ZIP instead") Last name + ZIP / Postal code. Several matches →
+  "Which invitation is yours?" radios. No match → blocked with the contact email.
+- Step 2: "Replying for {envelope name}" with "Not you?"; Name, Email,
+  Joyfully accepts / Regretfully declines (neither preselected), Guests (select
+  capped at the household's Invited count; hidden when 1), Names, For the
+  kitchen, A toast, a wish or a note, Send my reply. Declining hides and
+  disables Guests, Names and For the kitchen.
+- Confirmation: the dancing cats beside "Thank you!" (Marcellus), then "We
+  can't wait to celebrate with you." or "We'll miss you, and thank you for
+  letting us know.", and "Change my reply".
+- Palette (this page only): cocoa `#3b2620`, gold `#d4b26a`, rose paper
+  `#f6e4df`, labels `#6b3a2a`, wine pill button `#6b1a35` turning cocoa on hover.
+  Inputs keep the 1px→2px focus border rule. Reduced motion stops the cats.
 
 ### Shared holding-page treatment
 
@@ -444,6 +472,8 @@ by the existing CNAME file.
 | Muted berry form text and purple-to-green send button | Selected and retained |
 | Full wedding home page with details, gallery, navigation, and footer | Replaced by the armchair-photo holding page |
 | Full RSVP copy and hidden form | Replaced by the sofa-photo holding page and "RSVP opens soon" |
+| RSVP page mockups 1–10 | #10 "An evening at Kim Son" selected; built as an admin-only preview at `/rsvp/` |
+| Separate staging repo/site | Rejected: everything stays in the main repo; previews are gated by admin sign-in |
 | Standalone palette study and its exclusive artwork | Removed; keep selected colors, not the study route |
 | Personal fork and two-repository pushes | Fork deleted; original repository is now the sole source of truth |
 | Kokoro; Cartier, Louis Vuitton, Prada references | Interaction/hierarchy/restraint references only; no copied assets or branding |
@@ -522,13 +552,16 @@ These records do not substitute for the live acceptance gates above.
 
 | File | Responsibility |
 |---|---|
-| `index.html`, `rsvp\index.html` | Photo-and-message holding pages |
+| `index.html` | Photo-and-message holding page |
+| `rsvp\index.html`, `rsvp\rsvp.css` | RSVP holding view plus the admin-only RSVP page |
 | `style.css` | Shared tokens, fonts, holding-page styles, and common controls |
 | `save-the-date\index.html` | Canonical curtain markup, three photographs, address form |
 | `save-the-date\save-the-date.css` | Curtain, gallery, cream form, responsive rules, motion |
 | `save-the-date\save-the-date.js` | Entrance lifecycle, hash bypass, reveals, sticky offsets, image errors |
 | `save-the-date\mangosteen-preview.html` | Isolated favicon animation experiment with no backend submission |
-| `script.js` | Supabase insert, config gate, sending/error/thank-you states, duplicate-submit protection |
-| `supabase\schema.sql` | Table, constraints, insert-only row-level security |
+| `script.js` | Address insert and states; RSVP admin gate, household lookup, reply insert and states |
+| `admin\*` | Addresses and RSVPs tabs, Add household, RSVP summary |
+| `supabase\schema.sql` | Tables, constraints, row-level security, `find_invitation`, commented LAUNCH block |
+| `supabase\rsvp-selfcheck.sql` | Rollback-only check of the RSVP database rules |
 | `README.md` | Clone and local-launch instructions |
 | `SPEC.md`, `DEPLOYMENT.md` | Functional/backend reference and deployment/domain rollout |

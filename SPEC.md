@@ -174,7 +174,7 @@ The originals are 2.6–8.3 MB each (35 MB total). Never serve them directly: on
 
 ## 4. Forms
 
-The address form lives on `/save-the-date/` and the RSVP form on `/rsvp/`. Both forms use the same `script.js`. A hidden `form` field (`address` or `rsvp`) picks the Supabase table via `TABLES`. Only `address` is wired up so far.
+The address form lives on `/save-the-date/` and the RSVP form on `/rsvp/`. Both use `script.js`: the address form POSTs to the `addresses` table via `TABLES`; the RSVP page uses the Supabase client for the `find_invitation` lookup and the `rsvps` insert.
 
 ### 4.1 Save-the-date (address) form: phase 1
 
@@ -214,20 +214,40 @@ an input, reloading the page, or replaying the opening Save the Date animation.
 
 ### 4.2 RSVP form: phase 2
 
+Lives at `/rsvp/` as an admin-only preview until launch (design: `DESIGNSPEC.md` §2).
+Two steps:
+
+1. **Find the household** in `addresses` with the `find_invitation` database
+   function: by email (case and spaces ignored), or by last name + ZIP (the last
+   name must be a whole word of the envelope name, accents ignored; ZIPs compare
+   without spaces, case or a "-1234" suffix). It returns only the envelope name,
+   id and Invited count. Several matches → the guest picks one. No match → blocked
+   with the contact email.
+2. **Reply** for that household:
+
 | Field (`name`) | Label | Type | Required |
 |---|---|---|---|
-| `name` | Your name | text | ✅ |
+| `name` | Name | text | ✅ |
 | `email` | Email | email | ✅ |
-| `attending` | Will you attend? | radio: Joyfully accepts / Regretfully declines | ✅ |
-| `party` | Number attending (including you) | number 0–10 | ✅ if accepting |
-| `guestNames` | Names of everyone attending | textarea | |
-| `dietary` | Dietary restrictions or allergies | text | |
-| `note` | Note to the couple | textarea | |
+| `attending` | Joyfully accepts / Regretfully declines | radio `yes`/`no` → boolean | ✅ |
+| `party` | Guests | select 1…household Invited count; 0 when declining | ✅ if accepting |
+| `guest_names` | Names | text | |
+| `dietary` | For the kitchen | text | |
+| `note` | A toast, a wish or a note | textarea | |
 | `website` | (honeypot) | hidden | |
 
 Kim Son typically serves a set banquet menu, so a meal-choice field is left out. Add one only if the restaurant asks for counts per entrée.
 
-**Known ceiling:** anyone can RSVP with any party size, because there's no guest-list lookup. Reconcile against your invite list in the database (§6). Add name lookup only if uninvited +1s become a real problem.
+The database enforces the rules: a reply needs a real household id (only a
+successful lookup gives one), accepting means 1+ guests and declining 0, and the
+party can't exceed the household's `invited` count. A household may reply again;
+the newest reply counts. **Known ceiling:** anyone who knows a guest's surname +
+ZIP can reply for that household. Add a code printed on the reply card only if
+that becomes a problem.
+
+**Launch:** run the LAUNCH block at the end of `supabase/schema.sql` (lets
+signed-out guests look up and reply) in the same change that removes the admin
+gate in `script.js`, then move the page to `/` or redirect `/` to it.
 
 ### 4.3 Front-end behavior (shared `script.js`)
 
@@ -261,8 +281,14 @@ server code. The database enforces everything:
 - Row-level security is on. The `anon` role (the publishable key) may only
   `INSERT`. It cannot read, update or delete, so a visitor who copies the key
   from `script.js` still cannot see anyone's address.
-- Phone, guest count and note are not collected (see `DESIGNSPEC.md` §7).
-- RSVPs get their own table later; `TABLES` in `script.js` maps form name to table.
+- Phone, guest count and note are not collected by the public form (see `DESIGNSPEC.md` §7).
+  The public form cannot set `invited` (column-level insert grant) and must send an email.
+- `addresses.invited` (1–10, default 2) caps each household's RSVP party; admins set it.
+  `addresses.email` may be empty only for households admins add.
+- `rsvps` table: one row per reply, linked to its household (`on delete restrict`).
+  Until launch only `authenticated` may look up or insert; admins read, edit and delete.
+- `supabase/rsvp-selfcheck.sql` checks these rules inside a block that always
+  ends in an error, so nothing is saved.
 
 The **secret** key (in the untracked `.env`) bypasses RLS. Use it only from your
 own machine for admin scripts. Never put it in `script.js` or commit it.
@@ -293,7 +319,12 @@ its tooltip includes the original UTC timestamp.
   `https://trisaandcharleswedding.com`. The built-in Supabase mailer is rate
   limited (a few emails an hour), which is plenty for two admins. You can always
   reset a password by hand in Authentication → Users.
-- The page links back to `/save-the-date/`.
+- Tabs: **Addresses** (with an Invited column and an Add household row; email
+  optional) and **RSVPs** (`/admin/#rsvps`: household, reply fields, older replies
+  from the same household dimmed as "Replaced", and a summary of attending guests,
+  declines and households still awaiting a reply).
+- Deleting a household that has RSVPs is refused with an explanation.
+- The tabs link to `/save-the-date/` and the RSVP preview at `/rsvp/`.
 - **Public signups must stay off** (Authentication → Sign In / Providers → turn off
   "Allow new users to sign up"). If they are on, any visitor could register and read
   every address.
@@ -498,7 +529,7 @@ Instructions and DNS values checked October 29, 2026:
 ## 10. Later, Only If Needed
 
 - **Turnstile captcha:** only if spam gets past the honeypot.
-- **RSVP name lookup** against the invitee list: only if uninvited +1s become a problem.
+- **RSVP reply-card code:** only if surname + ZIP lookups get abused.
 - **Password protection:** GitHub Pages can't do it. Keep sensitive details off the site, or move to Cloudflare Pages with Access.
 
 ## 11. Decisions

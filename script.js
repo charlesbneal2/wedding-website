@@ -47,7 +47,7 @@ if (bannerToggle) {
   });
 }
 
-document.querySelectorAll('form[data-form]').forEach(form => {
+document.querySelectorAll('form[data-form=address]').forEach(form => {
   const btn = form.querySelector('button[type=submit]');
   const error = form.querySelector('.error');
   const backendStatus = form.querySelector('[data-backend-status]');
@@ -124,17 +124,165 @@ document.querySelectorAll('form[data-form]').forEach(form => {
   });
 });
 
-// RSVP: only ask for party details when attending.
-const rsvp = document.querySelector('form[data-form=rsvp]');
-if (rsvp) {
-  const details = rsvp.querySelector('.if-attending');
-  const party = rsvp.querySelector('#party');
-  rsvp.addEventListener('change', e => {
-    if (e.target.name !== 'attending') return;
-    const yes = e.target.value === 'Joyfully accepts';
-    details.hidden = !yes;
-    party.disabled = !yes;
-    party.required = yes;
+// RSVP (/rsvp/): find the guest's household in addresses, then reply for it.
+// The database enforces the real rules (see supabase/schema.sql); this is the friendly part.
+const rsvpFind = document.querySelector('form[data-rsvp-find]');
+if (rsvpFind && window.supabase) { // no library (CDN down): guests keep the holding view
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const reply = document.querySelector('form[data-form=rsvp]');
+  const thanks = document.querySelector('[data-rsvp-thanks]');
+  const byName = rsvpFind.querySelector('[data-by-name]');
+  const choices = rsvpFind.querySelector('[data-choices]');
+  const findBtn = rsvpFind.querySelector('[type=submit]');
+  const replyBtn = reply.querySelector('[type=submit]');
+  const attendingFields = reply.querySelector('[data-if-attending]');
+  const partySelect = reply.elements.party;
+  const findLabel = findBtn.textContent;
+  const replyLabel = replyBtn.textContent;
+  let household = null;
+  let matches = [];
+
+  // ponytail: admin-only preview. At launch, delete this gate (and the
+  // data-rsvp-holding markup) together with running the LAUNCH block in schema.sql.
+  db.auth.getSession().then(({ data: { session } }) => {
+    if (!session) return;
+    document.querySelector('[data-rsvp-holding]').hidden = true;
+    document.querySelector('[data-rsvp-preview]').hidden = false;
+    document.body.className = 'evening-page';
+  });
+
+  const value = (form, name) => String(new FormData(form).get(name) ?? '').trim();
+  const show = (el, visible) => {
+    el.hidden = !visible;
+    el.querySelectorAll('input, select').forEach(input => { input.disabled = !visible; });
+  };
+  const notes = selector => rsvpFind.querySelectorAll(selector).forEach(note => { note.hidden = true; });
+
+  function showNameAndZip(afterMiss) {
+    show(byName, true);
+    rsvpFind.querySelector('[data-email-miss]').hidden = !afterMiss;
+    show(rsvpFind.querySelector('[data-by-email]'), false);
+    rsvpFind.querySelector('[data-use-name]').hidden = true;
+    rsvpFind.elements.last_name.focus();
+  }
+
+  function showReply(found) {
+    household = found;
+    reply.querySelector('[data-household]').textContent = found.name;
+    partySelect.replaceChildren(...Array.from({ length: found.invited }, (_, i) => new Option(String(i + 1))));
+    reply.querySelector('[data-party]').hidden = found.invited === 1;
+    if (!reply.elements.email.value) reply.elements.email.value = value(rsvpFind, 'email');
+    rsvpFind.hidden = true;
+    reply.hidden = false;
+    reply.elements.name.focus();
+  }
+
+  function startOver() {
+    household = null;
+    matches = [];
+    rsvpFind.reset();
+    reply.reset();
+    show(attendingFields, true);
+    show(rsvpFind.querySelector('[data-by-email]'), true);
+    show(byName, false);
+    choices.hidden = true;
+    choices.querySelectorAll('label').forEach(label => label.remove());
+    notes('[data-miss], [data-error], [data-email-miss]');
+    rsvpFind.querySelector('[data-use-name]').hidden = false;
+    findBtn.textContent = findLabel;
+    thanks.hidden = true;
+    reply.hidden = true;
+    rsvpFind.hidden = false;
+    rsvpFind.elements.email.focus();
+  }
+
+  rsvpFind.querySelector('[data-use-name]').addEventListener('click', () => showNameAndZip(false));
+  reply.querySelector('[data-not-you]').addEventListener('click', startOver);
+
+  rsvpFind.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (findBtn.disabled) return;
+    const picked = choices.querySelector(':checked');
+    if (picked) return showReply(matches[picked.value]);
+    notes('[data-miss], [data-error]');
+    const usingName = !byName.hidden;
+    findBtn.disabled = true;
+    findBtn.textContent = 'Searching…';
+    const { data, error } = await db.rpc('find_invitation', usingName
+      ? { p_last_name: value(rsvpFind, 'last_name'), p_zip: value(rsvpFind, 'zip') }
+      : { p_email: value(rsvpFind, 'email') });
+    findBtn.disabled = false;
+    findBtn.textContent = findLabel;
+    if (error) {
+      console.error('Invitation lookup failed:', error);
+      rsvpFind.querySelector('[data-error]').hidden = false;
+      return;
+    }
+    if (data.length === 1) return showReply(data[0]);
+    if (data.length > 1) {
+      matches = data;
+      choices.querySelectorAll('label').forEach(label => label.remove());
+      choices.append(...data.map((found, i) => {
+        const label = document.createElement('label');
+        const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'household', value: i, required: true });
+        label.append(radio, found.name);
+        return label;
+      }));
+      choices.hidden = false;
+      findBtn.textContent = 'Continue';
+      choices.querySelector('input').focus();
+      return;
+    }
+    if (!usingName) return showNameAndZip(true);
+    rsvpFind.querySelector('[data-miss]').hidden = false;
+  });
+
+  reply.addEventListener('change', e => {
+    if (e.target.name === 'attending') show(attendingFields, e.target.value === 'yes');
+  });
+
+  reply.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (replyBtn.disabled) return;
+    const error = reply.querySelector('[data-error]');
+    const yes = value(reply, 'attending') === 'yes';
+    replyBtn.disabled = true;
+    replyBtn.textContent = 'Sending…';
+    error.hidden = true;
+    // Bots fill the hidden honeypot: pretend success, store nothing.
+    if (!value(reply, 'website')) {
+      const { error: failure } = await db.from('rsvps').insert({
+        address_id: household.id,
+        name: value(reply, 'name'),
+        email: value(reply, 'email'),
+        attending: yes,
+        party: yes ? Number(value(reply, 'party')) : 0,
+        guest_names: yes ? value(reply, 'guest_names') : '',
+        dietary: yes ? value(reply, 'dietary') : '',
+        note: value(reply, 'note'),
+      });
+      if (failure) {
+        console.error('RSVP failed:', failure);
+        error.hidden = false; // form stays filled in
+        replyBtn.disabled = false;
+        replyBtn.textContent = replyLabel;
+        return;
+      }
+    }
+    thanks.querySelector('[data-thanks-detail]').textContent = yes
+      ? "We can't wait to celebrate with you."
+      : "We'll miss you, and thank you for letting us know.";
+    reply.hidden = true;
+    thanks.hidden = false;
+    thanks.focus();
+  });
+
+  thanks.querySelector('[data-change-reply]').addEventListener('click', () => {
+    thanks.hidden = true;
+    reply.hidden = false;
+    replyBtn.disabled = false;
+    replyBtn.textContent = replyLabel;
+    reply.elements.name.focus();
   });
 }
 

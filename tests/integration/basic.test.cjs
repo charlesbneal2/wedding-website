@@ -6,16 +6,34 @@ let page;
 
 function installFixtures() {
   const backend = window.testBackend = {
-    submissions: [], mode: 'success', edits: [], deletes: [],
+    submissions: [], mode: 'success', edits: [], deletes: [], inserts: [], lookups: [],
     signedIn: !location.search.includes('signed-out'), saveFails: false, reads: 0,
     records: [
       { id: 'guest-1', created_at: '2026-10-29T14:00:00Z', name: 'Example Guest',
         email: 'guest@example.test', address1: '12345 Very Long Example Boulevard Near the Beautiful Gardens and the Historic Town Square Building Number Eight',
-        address2: 'Unit 12', city: 'Houston', state: 'TX', zip: '77001', country: 'United States' },
+        address2: 'Unit 12', city: 'Houston', state: 'TX', zip: '77001', country: 'United States', invited: 2 },
       { id: 'guest-2', created_at: '2026-10-28T15:00:00Z', name: 'Second Guest',
         email: 'second@example.test', address1: '1 Short Street', address2: '',
-        city: 'Houston', state: 'TX', zip: '77001', country: 'United States' },
+        city: 'Houston', state: 'TX', zip: '77001', country: 'United States', invited: 2 },
     ],
+    rsvps: [
+      { id: 'reply-2', created_at: '2026-12-02T10:00:00Z', address_id: 'guest-1', addresses: { name: 'Example Guest' },
+        name: 'Example Guest', email: 'guest@example.test', attending: true, party: 2,
+        guest_names: 'Example and Friend', dietary: '', note: '' },
+      { id: 'reply-1', created_at: '2026-12-01T10:00:00Z', address_id: 'guest-1', addresses: { name: 'Example Guest' },
+        name: 'Example Guest', email: 'guest@example.test', attending: false, party: 0,
+        guest_names: '', dietary: '', note: '' },
+    ],
+    // find_invitation fixture: a few households and how guests find them.
+    lookup({ p_email = '', p_last_name = '', p_zip = '' }) {
+      const pham = { id: 'h-pham', name: 'Lan & Minh Pham', invited: 2 };
+      const solo = { id: 'h-solo', name: 'Bao Tran', invited: 1 };
+      const nguyens = [{ id: 'h-mai', name: 'Mai Nguyen', invited: 4 }, { id: 'h-bao', name: 'Bao Nguyen', invited: 2 }];
+      if (p_email === 'lan@example.test') return [pham];
+      if (p_email === 'solo@example.test') return [solo];
+      if (p_last_name.toLowerCase() === 'nguyen' && p_zip === '77072') return nguyens;
+      return [];
+    },
   };
   window.testErrors = [];
   window.addEventListener('error', event => { if (event.message) window.testErrors.push(event.message); });
@@ -45,35 +63,54 @@ function installFixtures() {
     }
     throw new Error(`Unexpected API request in an isolated test: ${url}`);
   };
+  const rows = table => table === 'rsvps' ? backend.rsvps : backend.records;
   window.supabase = { createClient: () => ({
-    from: () => ({
+    from: table => ({
       select: () => ({ order: async () => {
         backend.reads++;
-        return { data: backend.records, error: null };
+        return { data: rows(table), error: null };
       } }),
+      insert: row => {
+        const result = (async () => {
+          backend.inserts.push({ table, row });
+          if (backend.mode === 'pending') await new Promise(resolve => { backend.complete = resolve; });
+          if (backend.mode === 'failure') return { data: null, error: { message: 'Fixture insert failure' } };
+          return { data: [{ id: `new-${backend.inserts.length}`, created_at: '2026-12-13T12:00:00Z', ...row }], error: null };
+        })();
+        result.select = () => result;
+        return result;
+      },
       update: patch => ({ eq: (_, id) => ({ select: async () => {
         if (backend.saveFails) return { data: null, error: { message: 'Fixture save failure' } };
         backend.edits.push(patch);
-        const record = backend.records.find(record => record.id === id);
+        const record = rows(table).find(record => record.id === id);
         Object.assign(record, patch);
         return { data: [record], error: null };
       } }) }),
       delete: () => ({ eq: (_, id) => ({ select: async () => {
-        const record = backend.records.find(record => record.id === id);
+        if (backend.deleteRestricted) return { data: null, error: { code: '23503', message: 'Fixture foreign key' } };
+        const record = rows(table).find(record => record.id === id);
         backend.deletes.push(id);
-        backend.records = backend.records.filter(record => record.id !== id);
+        if (table === 'rsvps') backend.rsvps = backend.rsvps.filter(record => record.id !== id);
+        else backend.records = backend.records.filter(record => record.id !== id);
         return { data: [record], error: null };
       } }) }),
     }),
+    rpc: async (name, args) => {
+      backend.lookups.push({ name, args });
+      if (backend.lookupFails) return { data: null, error: { message: 'Fixture lookup failure' } };
+      return { data: backend.lookup(args), error: null };
+    },
     auth: {
       onAuthStateChange(callback) {
         backend.authChanged = callback;
         queueMicrotask(() => callback('INITIAL_SESSION', backend.signedIn ? { user: { id: 'admin-fixture' } } : null));
       },
-      getSession: async () => ({ data: { session: backend.signedIn ? { user: { id: 'admin-fixture' } } : null } }),
+      getSession: async () => ({ data: { session: backend.signedIn ? { user: { id: 'admin-fixture' }, access_token: 'fixture' } : null } }),
       signOut() { backend.signedIn = false; backend.authChanged('SIGNED_OUT', null); },
     },
   }) };
+  window.tick = () => new Promise(resolve => setTimeout(resolve, 30));
   window.fillAddress = () => {
     const form = document.querySelector('form[data-form=address]');
     for (const [name, value] of Object.entries({
@@ -316,3 +353,210 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+test('signed-out RSVP page keeps the holding view and never looks anyone up', async () => {
+  await page.viewport(390, 844);
+  await page.navigate('/rsvp/?signed-out');
+  await page.evaluate(async () => {
+    await window.tick();
+    const assert = window.testAssert;
+    assert(!document.querySelector('[data-rsvp-holding]').hidden &&
+      document.querySelector('[data-rsvp-preview]').hidden, 'Guests can see the RSVP preview');
+    assert(document.body.textContent.includes('RSVP opens soon') && !window.testBackend.lookups.length,
+      'Holding page changed or a lookup ran');
+  });
+});
+
+for (const width of [1440, 390]) {
+  test(`RSVP by email: validation, decline/accept, failure, confirmation and start over at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await page.navigate('/rsvp/');
+    await page.waitFor(() => !document.querySelector('[data-rsvp-preview]').hidden);
+    await page.evaluate(async () => {
+      const assert = window.testAssert, backend = window.testBackend;
+      const find = document.querySelector('form[data-rsvp-find]');
+      const reply = document.querySelector('form[data-form=rsvp]');
+      const thanks = document.querySelector('[data-rsvp-thanks]');
+      await document.fonts.ready;
+      assert(document.body.className === 'evening-page' && document.querySelector('[data-rsvp-holding]').hidden,
+        'Signed-in admins do not see the preview');
+      assert(document.documentElement.scrollWidth <= innerWidth, 'RSVP page overflows the viewport');
+      find.requestSubmit();
+      assert(!backend.lookups.length, 'Empty lookup bypasses native validation');
+      find.elements.email.value = 'lan@example.test';
+      find.requestSubmit();
+      await window.tick();
+      assert(find.hidden && !reply.hidden, 'Matching email does not open the reply');
+      assert(reply.querySelector('[data-household]').textContent === 'Lan & Minh Pham', 'Household name missing');
+      assert([...reply.elements.party.options].map(o => o.value).join() === '1,2', 'Guests are not capped at the invited count');
+      assert(reply.elements.email.value === 'lan@example.test' && document.activeElement === reply.elements.name,
+        'Email not carried over or name not focused');
+      reply.requestSubmit();
+      assert(!backend.inserts.length, 'Incomplete reply bypasses native validation');
+      reply.elements.name.value = 'Lan Pham';
+      const decline = reply.querySelector('[value=no]');
+      decline.click();
+      const attending = reply.querySelector('[data-if-attending]');
+      assert(attending.hidden && reply.elements.party.disabled && reply.elements.dietary.disabled, 'Declining keeps guest fields');
+      backend.mode = 'failure';
+      reply.requestSubmit();
+      await window.tick();
+      assert(!reply.hidden && thanks.hidden && !reply.querySelector('[data-error]').hidden &&
+        reply.elements.name.value === 'Lan Pham', 'Failure clears the reply or shows success');
+      backend.mode = 'pending';
+      reply.querySelector('[value=yes]').click();
+      assert(!attending.hidden && !reply.elements.party.disabled, 'Accepting does not restore guest fields');
+      reply.elements.party.value = '2';
+      reply.elements.dietary.value = 'Minh: shellfish allergy';
+      reply.requestSubmit();
+      reply.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      assert(backend.inserts.length === 2 && thanks.hidden, 'Pending reply can be sent twice or shows success early');
+      backend.complete();
+      await window.tick();
+      const row = backend.inserts[1].row;
+      assert(backend.inserts[1].table === 'rsvps' && row.address_id === 'h-pham' && row.attending === true &&
+        row.party === 2 && row.dietary === 'Minh: shellfish allergy' && row.email === 'lan@example.test', 'Wrong reply saved');
+      assert(reply.hidden && !thanks.hidden && document.activeElement === thanks &&
+        thanks.textContent.includes("We can't wait to celebrate with you."), 'Confirmation missing');
+      assert(thanks.querySelectorAll('.address-thanks-cat img').length === 2, 'Confirmation cats missing');
+      assert(document.documentElement.scrollWidth <= innerWidth, 'Confirmation overflows the viewport');
+      thanks.querySelector('[data-change-reply]').click();
+      assert(!reply.hidden && thanks.hidden && !reply.querySelector('[type=submit]').disabled &&
+        reply.elements.name.value === 'Lan Pham', 'Change my reply does not reopen the filled reply');
+      reply.querySelector('[data-not-you]').click();
+      assert(!find.hidden && reply.hidden && find.elements.email.value === '' && reply.elements.name.value === '',
+        'Not you does not start over');
+    });
+  });
+}
+
+test('RSVP falls back to last name and ZIP, picks between households, blocks misses, and handles a party of one', async () => {
+  await page.viewport(390, 844);
+  await page.navigate('/rsvp/');
+  await page.waitFor(() => !document.querySelector('[data-rsvp-preview]').hidden);
+  await page.evaluate(async () => {
+    const assert = window.testAssert, backend = window.testBackend;
+    const find = document.querySelector('form[data-rsvp-find]');
+    const reply = document.querySelector('form[data-form=rsvp]');
+    const thanks = document.querySelector('[data-rsvp-thanks]');
+    find.elements.email.value = 'unknown@example.test';
+    find.requestSubmit();
+    await window.tick();
+    assert(!find.querySelector('[data-by-name]').hidden && !find.querySelector('[data-email-miss]').hidden &&
+      document.activeElement === find.elements.last_name && reply.hidden, 'Email miss does not offer last name and ZIP');
+    find.elements.last_name.value = 'Nguyen';
+    find.elements.zip.value = '77072';
+    find.requestSubmit();
+    await window.tick();
+    const choices = find.querySelectorAll('[data-choices] input');
+    assert(choices.length === 2 && find.querySelector('[type=submit]').textContent === 'Continue', 'Several matches give no choice');
+    assert(backend.lookups.at(-1).args.p_last_name === 'Nguyen' && backend.lookups.at(-1).args.p_zip === '77072', 'Wrong lookup sent');
+    const before = backend.lookups.length;
+    find.requestSubmit();
+    assert(backend.lookups.length === before && !find.hidden, 'Continue works without picking a household');
+    choices[1].click();
+    find.requestSubmit();
+    assert(reply.querySelector('[data-household]').textContent === 'Bao Nguyen' &&
+      reply.elements.party.options.length === 2 && backend.lookups.length === before, 'Picked household not used');
+    reply.querySelector('[data-not-you]').click();
+    find.querySelector('[data-use-name]').click();
+    assert(!find.querySelector('[data-by-name]').hidden && find.querySelector('[data-email-miss]').hidden &&
+      find.elements.email.disabled, 'Use last name and ZIP does not switch the lookup');
+    find.elements.last_name.value = 'Smith';
+    find.elements.zip.value = '00000';
+    find.requestSubmit();
+    await window.tick();
+    assert(!find.querySelector('[data-miss]').hidden && reply.hidden, 'A miss does not block replying');
+    backend.lookupFails = true;
+    find.requestSubmit();
+    await window.tick();
+    assert(!find.querySelector('[data-error]').hidden && find.querySelector('[data-miss]').hidden, 'Lookup failure not reported');
+    backend.lookupFails = false;
+    reply.querySelector('[data-not-you]').click();
+    find.elements.email.value = 'solo@example.test';
+    find.requestSubmit();
+    await window.tick();
+    assert(reply.querySelector('[data-party]').hidden && reply.elements.party.value === '1', 'Party of one still asks for a count');
+    reply.elements.name.value = 'Bao Tran';
+    reply.querySelector('[value=no]').click();
+    reply.elements.note.value = 'Congratulations!';
+    reply.requestSubmit();
+    await window.tick();
+    const row = backend.inserts.at(-1).row;
+    assert(row.attending === false && row.party === 0 && row.guest_names === '' && row.note === 'Congratulations!' &&
+      row.address_id === 'h-solo', 'Decline saved wrongly');
+    assert(thanks.textContent.includes("We'll miss you"), 'Decline confirmation wrong');
+    assert(document.documentElement.scrollWidth <= innerWidth, 'RSVP flow overflows the phone viewport');
+  });
+});
+
+for (const width of [1440, 390]) {
+  test(`admin RSVPs tab: households, replaced replies, summary, edits and tab switching at ${width}px`, async () => {
+    await page.viewport(width);
+    await page.navigate('/admin/#rsvps');
+    await page.waitFor(() => document.querySelectorAll('#rows tr').length === 2);
+    await page.evaluate(async () => {
+      const assert = window.testAssert, backend = window.testBackend;
+      const summary = document.querySelector('#summary');
+      assert(summary.textContent === 'Attending: 2 guests (1 household) · Declined: 0 · Awaiting reply: 1',
+        `Wrong summary: ${summary.textContent}`);
+      const [current, old] = document.querySelectorAll('#rows tr');
+      assert(!current.classList.contains('replaced') && old.classList.contains('replaced') &&
+        old.querySelector('td.date').textContent.endsWith('Replaced'), 'Older reply not marked as replaced');
+      assert(current.querySelector('td.household').textContent === 'Example Guest', 'Household name missing');
+      assert(document.querySelector('#add').hidden && document.querySelector('#page-link').getAttribute('href') === '/rsvp/',
+        'RSVP tab shows address tools');
+      const attending = current.querySelector('select'), party = current.querySelector('input[type=number]');
+      attending.value = 'false';
+      attending.dispatchEvent(new Event('input', { bubbles: true }));
+      party.value = '0';
+      party.dispatchEvent(new Event('input', { bubbles: true }));
+      current.querySelector('.actions button').click();
+      await window.tick();
+      const edit = backend.edits.at(-1);
+      assert(edit.attending === false && edit.party === 0 && Object.keys(edit).length === 2, 'Edits not typed correctly');
+      assert(summary.textContent === 'Attending: 0 guests (0 households) · Declined: 1 · Awaiting reply: 1', 'Summary not updated');
+      assert(document.documentElement.scrollWidth <= innerWidth, 'RSVP table breaks the page width');
+      document.querySelector('.tabs a[href="#addresses"]').click();
+    });
+    await page.waitFor(() => document.querySelectorAll('#rows tr').length === 2 && !document.querySelector('#add').hidden);
+    await page.evaluate(() => {
+      window.testAssert(document.querySelector('#summary').hidden &&
+        [...document.querySelectorAll('#head th')].some(th => th.textContent === 'Invited') &&
+        document.querySelector('.tabs a[aria-current]').hash === '#addresses', 'Addresses tab not restored');
+    });
+  });
+}
+
+test('admin adds a household without email and cannot delete one with replies', async () => {
+  await page.viewport(1440);
+  await page.navigate('/admin/');
+  await page.waitFor(() => document.querySelectorAll('#rows tr').length === 2);
+  await page.evaluate(async () => {
+    const assert = window.testAssert, backend = window.testBackend;
+    document.querySelector('#add').click();
+    document.querySelector('#add').click();
+    const row = document.querySelector('#rows tr.new');
+    assert(document.querySelectorAll('#rows tr.new').length === 1 && document.activeElement === row.querySelector('input'),
+      'Add household not focused or added twice');
+    row.querySelector('.actions button').click();
+    await window.tick();
+    assert(!backend.inserts.length && document.querySelector('#msg').textContent.includes('required'), 'Blank household saved');
+    const inputs = row.querySelectorAll('input');
+    const set = (label, value) => { row.querySelector(`[aria-label="${label}"]`).value = value; };
+    set('Name', 'Grandma Vo'); set('Street', '1 Family Rd'); set('City', 'Houston'); set('State', 'TX'); set('ZIP', '77072');
+    assert(inputs.length && row.querySelector('[aria-label="Invited"]').value === '2', 'Invited does not default to 2');
+    row.querySelector('.actions button').click();
+    await window.tick();
+    const saved = backend.inserts[0];
+    assert(saved.table === 'addresses' && saved.row.email === null && saved.row.invited === 2 &&
+      saved.row.country === 'United States', 'New household saved wrongly');
+    assert(document.querySelectorAll('#rows tr').length === 3 && !document.querySelector('#rows tr.new'), 'Table not updated');
+    backend.deleteRestricted = true;
+    window.confirm = () => true;
+    document.querySelector('#rows tr:last-child .danger').click();
+    await window.tick();
+    assert(document.querySelector('#msg').textContent.startsWith("Can't delete: this household has RSVPs") &&
+      document.querySelectorAll('#rows tr').length === 3, 'Delete with replies not explained');
+  });
+});
