@@ -21,7 +21,7 @@ begin
     values ('Mai Zznguyen', 'zz-mai@example.test', '3 Test St', 'Houston', 'TX', '77072', 'United States', 4)
     returning id into nguyen2;
   insert into public.addresses (name, email, address1, city, state, zip, country, invited)
-    values ('Anh Zzvõ', 'zz-vo@example.test', '4 Test St', 'Toronto', 'ON', 'M5V 2T6', 'Canada', 2)
+    values (U&'Anh Zzv\00F5', /* "Zzv" + o-tilde, escaped so copy-paste can't garble it */ 'zz-vo@example.test', '4 Test St', 'Toronto', 'ON', 'M5V 2T6', 'Canada', 2)
     returning id into vo;
 
   -- Lookup
