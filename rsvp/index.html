@@ -56,16 +56,16 @@
       </div>
 
       <form class="evening-form" data-rsvp-find>
-        <p class="evening-lead">Let's find your invitation.</p>
-        <div data-by-email>
-          <label class="f" for="find-email">Email</label>
-          <input class="t" id="find-email" name="email" type="email" autocomplete="email" required>
+        <p class="evening-lead">Let's find your invitation. Use the last name and ZIP code it was mailed to.</p>
+        <div class="evening-two" data-by-name>
+          <div><label class="f" for="find-last">Last name</label><input class="t" id="find-last" name="last_name" autocomplete="family-name" required></div>
+          <div><label class="f" for="find-zip">ZIP / Postal code</label><input class="t" id="find-zip" name="zip" autocomplete="postal-code" required></div>
         </div>
-        <div class="evening-form" data-by-name hidden>
-          <p class="evening-note" data-email-miss hidden>We couldn't find that email. Try the last name and ZIP code your invitation was mailed to.</p>
-          <div class="evening-two">
-            <div><label class="f" for="find-last">Last name</label><input class="t" id="find-last" name="last_name" autocomplete="family-name" required disabled></div>
-            <div><label class="f" for="find-zip">ZIP / Postal code</label><input class="t" id="find-zip" name="zip" autocomplete="postal-code" required disabled></div>
+        <div class="evening-form" data-by-email hidden>
+          <p class="evening-note" data-name-miss hidden>We couldn't find that last name and ZIP. Try the email address you gave us.</p>
+          <div>
+            <label class="f" for="find-email">Email</label>
+            <input class="t" id="find-email" name="email" type="email" autocomplete="email" required disabled>
           </div>
         </div>
         <fieldset class="evening-choices" data-choices hidden>
@@ -74,7 +74,7 @@
         <p class="evening-note error" data-miss role="alert" hidden>We couldn't find your invitation. Check the spelling, or email us at <a href="mailto:charlesbneal2@gmail.com">charlesbneal2@gmail.com</a> and we'll sort it out.</p>
         <p class="evening-note error" data-error role="alert" hidden>Something went wrong. Please try again or email us at <a href="mailto:charlesbneal2@gmail.com">charlesbneal2@gmail.com</a>.</p>
         <button class="evening-btn" type="submit">Find my invitation</button>
-        <button class="evening-link" type="button" data-use-name>Use last name and ZIP instead</button>
+        <button class="evening-link" type="button" data-use-email>Use email instead</button>
       </form>
 
       <form class="evening-form" data-form="rsvp" hidden>

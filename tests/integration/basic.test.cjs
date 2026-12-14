@@ -32,6 +32,7 @@ function installFixtures() {
       if (p_email === 'lan@example.test') return [pham];
       if (p_email === 'solo@example.test') return [solo];
       if (p_last_name.toLowerCase() === 'nguyen' && p_zip === '77072') return nguyens;
+      if (p_last_name.toLowerCase() === 'pham' && p_zip === '77072') return [pham];
       return [];
     },
   };
@@ -368,7 +369,7 @@ test('signed-out RSVP page keeps the holding view and never looks anyone up', as
 });
 
 for (const width of [1440, 390]) {
-  test(`RSVP by email: validation, decline/accept, failure, confirmation and start over at ${width}px`, async () => {
+  test(`RSVP by last name and ZIP: validation, decline/accept, failure, confirmation and start over at ${width}px`, async () => {
     await page.viewport(width, 900);
     await page.navigate('/rsvp/');
     await page.waitFor(() => !document.querySelector('[data-rsvp-preview]').hidden);
@@ -383,14 +384,19 @@ for (const width of [1440, 390]) {
       assert(document.documentElement.scrollWidth <= innerWidth, 'RSVP page overflows the viewport');
       find.requestSubmit();
       assert(!backend.lookups.length, 'Empty lookup bypasses native validation');
-      find.elements.email.value = 'lan@example.test';
+      assert(document.activeElement !== find.elements.email && find.elements.email.disabled &&
+        !find.elements.last_name.disabled, 'Lookup does not start with last name and ZIP');
+      find.elements.last_name.value = 'Pham';
+      find.elements.zip.value = '77072';
       find.requestSubmit();
       await window.tick();
-      assert(find.hidden && !reply.hidden, 'Matching email does not open the reply');
+      assert(backend.lookups[0].args.p_last_name === 'Pham' && !('p_email' in backend.lookups[0].args), 'Wrong first lookup');
+      assert(find.hidden && !reply.hidden, 'Matching last name and ZIP does not open the reply');
       assert(reply.querySelector('[data-household]').textContent === 'Lan & Minh Pham', 'Household name missing');
       assert([...reply.elements.party.options].map(o => o.value).join() === '1,2', 'Guests are not capped at the invited count');
-      assert(reply.elements.email.value === 'lan@example.test' && document.activeElement === reply.elements.name,
-        'Email not carried over or name not focused');
+      assert(reply.elements.email.value === '' && document.activeElement === reply.elements.name,
+        'Email prefilled without an email lookup, or name not focused');
+      reply.elements.email.value = 'lan@example.test';
       reply.requestSubmit();
       assert(!backend.inserts.length, 'Incomplete reply bypasses native validation');
       reply.elements.name.value = 'Lan Pham';
@@ -424,13 +430,13 @@ for (const width of [1440, 390]) {
       assert(!reply.hidden && thanks.hidden && !reply.querySelector('[type=submit]').disabled &&
         reply.elements.name.value === 'Lan Pham', 'Change my reply does not reopen the filled reply');
       reply.querySelector('[data-not-you]').click();
-      assert(!find.hidden && reply.hidden && find.elements.email.value === '' && reply.elements.name.value === '',
-        'Not you does not start over');
+      assert(!find.hidden && reply.hidden && find.elements.last_name.value === '' && reply.elements.name.value === '' &&
+        document.activeElement === find.elements.last_name, 'Not you does not start over');
     });
   });
 }
 
-test('RSVP falls back to last name and ZIP, picks between households, blocks misses, and handles a party of one', async () => {
+test('RSVP falls back to email, picks between households, blocks misses, and handles a party of one', async () => {
   await page.viewport(390, 844);
   await page.navigate('/rsvp/');
   await page.waitFor(() => !document.querySelector('[data-rsvp-preview]').hidden);
@@ -439,18 +445,12 @@ test('RSVP falls back to last name and ZIP, picks between households, blocks mis
     const find = document.querySelector('form[data-rsvp-find]');
     const reply = document.querySelector('form[data-form=rsvp]');
     const thanks = document.querySelector('[data-rsvp-thanks]');
-    find.elements.email.value = 'unknown@example.test';
-    find.requestSubmit();
-    await window.tick();
-    assert(!find.querySelector('[data-by-name]').hidden && !find.querySelector('[data-email-miss]').hidden &&
-      document.activeElement === find.elements.last_name && reply.hidden, 'Email miss does not offer last name and ZIP');
     find.elements.last_name.value = 'Nguyen';
     find.elements.zip.value = '77072';
     find.requestSubmit();
     await window.tick();
     const choices = find.querySelectorAll('[data-choices] input');
     assert(choices.length === 2 && find.querySelector('[type=submit]').textContent === 'Continue', 'Several matches give no choice');
-    assert(backend.lookups.at(-1).args.p_last_name === 'Nguyen' && backend.lookups.at(-1).args.p_zip === '77072', 'Wrong lookup sent');
     const before = backend.lookups.length;
     find.requestSubmit();
     assert(backend.lookups.length === before && !find.hidden, 'Continue works without picking a household');
@@ -459,23 +459,31 @@ test('RSVP falls back to last name and ZIP, picks between households, blocks mis
     assert(reply.querySelector('[data-household]').textContent === 'Bao Nguyen' &&
       reply.elements.party.options.length === 2 && backend.lookups.length === before, 'Picked household not used');
     reply.querySelector('[data-not-you]').click();
-    find.querySelector('[data-use-name]').click();
-    assert(!find.querySelector('[data-by-name]').hidden && find.querySelector('[data-email-miss]').hidden &&
-      find.elements.email.disabled, 'Use last name and ZIP does not switch the lookup');
     find.elements.last_name.value = 'Smith';
     find.elements.zip.value = '00000';
     find.requestSubmit();
     await window.tick();
-    assert(!find.querySelector('[data-miss]').hidden && reply.hidden, 'A miss does not block replying');
+    assert(!find.querySelector('[data-by-email]').hidden && !find.querySelector('[data-name-miss]').hidden &&
+      find.elements.last_name.disabled && document.activeElement === find.elements.email && reply.hidden,
+      'Last name and ZIP miss does not offer email');
+    find.elements.email.value = 'unknown@example.test';
+    find.requestSubmit();
+    await window.tick();
+    assert(backend.lookups.at(-1).args.p_email === 'unknown@example.test' &&
+      !find.querySelector('[data-miss]').hidden && reply.hidden, 'An email miss does not block replying');
     backend.lookupFails = true;
     find.requestSubmit();
     await window.tick();
     assert(!find.querySelector('[data-error]').hidden && find.querySelector('[data-miss]').hidden, 'Lookup failure not reported');
     backend.lookupFails = false;
     reply.querySelector('[data-not-you]').click();
+    find.querySelector('[data-use-email]').click();
+    assert(!find.querySelector('[data-by-email]').hidden && find.querySelector('[data-name-miss]').hidden &&
+      find.querySelector('[data-use-email]').hidden, 'Use email instead does not switch the lookup');
     find.elements.email.value = 'solo@example.test';
     find.requestSubmit();
     await window.tick();
+    assert(reply.elements.email.value === 'solo@example.test', 'Email lookup does not carry the email over');
     assert(reply.querySelector('[data-party]').hidden && reply.elements.party.value === '1', 'Party of one still asks for a count');
     reply.elements.name.value = 'Bao Tran';
     reply.querySelector('[value=no]').click();

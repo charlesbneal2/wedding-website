@@ -131,7 +131,7 @@ if (rsvpFind && window.supabase) { // no library (CDN down): guests keep the hol
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   const reply = document.querySelector('form[data-form=rsvp]');
   const thanks = document.querySelector('[data-rsvp-thanks]');
-  const byName = rsvpFind.querySelector('[data-by-name]');
+  const byEmail = rsvpFind.querySelector('[data-by-email]');
   const choices = rsvpFind.querySelector('[data-choices]');
   const findBtn = rsvpFind.querySelector('[type=submit]');
   const replyBtn = reply.querySelector('[type=submit]');
@@ -158,12 +158,12 @@ if (rsvpFind && window.supabase) { // no library (CDN down): guests keep the hol
   };
   const notes = selector => rsvpFind.querySelectorAll(selector).forEach(note => { note.hidden = true; });
 
-  function showNameAndZip(afterMiss) {
-    show(byName, true);
-    rsvpFind.querySelector('[data-email-miss]').hidden = !afterMiss;
-    show(rsvpFind.querySelector('[data-by-email]'), false);
-    rsvpFind.querySelector('[data-use-name]').hidden = true;
-    rsvpFind.elements.last_name.focus();
+  function showEmail(afterMiss) {
+    show(byEmail, true);
+    rsvpFind.querySelector('[data-name-miss]').hidden = !afterMiss;
+    show(rsvpFind.querySelector('[data-by-name]'), false);
+    rsvpFind.querySelector('[data-use-email]').hidden = true;
+    rsvpFind.elements.email.focus();
   }
 
   function showReply(found) {
@@ -183,20 +183,20 @@ if (rsvpFind && window.supabase) { // no library (CDN down): guests keep the hol
     rsvpFind.reset();
     reply.reset();
     show(attendingFields, true);
-    show(rsvpFind.querySelector('[data-by-email]'), true);
-    show(byName, false);
+    show(rsvpFind.querySelector('[data-by-name]'), true);
+    show(byEmail, false);
     choices.hidden = true;
     choices.querySelectorAll('label').forEach(label => label.remove());
-    notes('[data-miss], [data-error], [data-email-miss]');
-    rsvpFind.querySelector('[data-use-name]').hidden = false;
+    notes('[data-miss], [data-error], [data-name-miss]');
+    rsvpFind.querySelector('[data-use-email]').hidden = false;
     findBtn.textContent = findLabel;
     thanks.hidden = true;
     reply.hidden = true;
     rsvpFind.hidden = false;
-    rsvpFind.elements.email.focus();
+    rsvpFind.elements.last_name.focus();
   }
 
-  rsvpFind.querySelector('[data-use-name]').addEventListener('click', () => showNameAndZip(false));
+  rsvpFind.querySelector('[data-use-email]').addEventListener('click', () => showEmail(false));
   reply.querySelector('[data-not-you]').addEventListener('click', startOver);
 
   rsvpFind.addEventListener('submit', async e => {
@@ -205,12 +205,12 @@ if (rsvpFind && window.supabase) { // no library (CDN down): guests keep the hol
     const picked = choices.querySelector(':checked');
     if (picked) return showReply(matches[picked.value]);
     notes('[data-miss], [data-error]');
-    const usingName = !byName.hidden;
+    const usingEmail = !byEmail.hidden;
     findBtn.disabled = true;
     findBtn.textContent = 'Searching…';
-    const { data, error } = await db.rpc('find_invitation', usingName
-      ? { p_last_name: value(rsvpFind, 'last_name'), p_zip: value(rsvpFind, 'zip') }
-      : { p_email: value(rsvpFind, 'email') });
+    const { data, error } = await db.rpc('find_invitation', usingEmail
+      ? { p_email: value(rsvpFind, 'email') }
+      : { p_last_name: value(rsvpFind, 'last_name'), p_zip: value(rsvpFind, 'zip') });
     findBtn.disabled = false;
     findBtn.textContent = findLabel;
     if (error) {
@@ -233,7 +233,7 @@ if (rsvpFind && window.supabase) { // no library (CDN down): guests keep the hol
       choices.querySelector('input').focus();
       return;
     }
-    if (!usingName) return showNameAndZip(true);
+    if (!usingEmail) return showEmail(true);
     rsvpFind.querySelector('[data-miss]').hidden = false;
   });
 

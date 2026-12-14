@@ -96,7 +96,7 @@
 /* Focus thickens the border without moving the text, like the address form. */
 .evening-card .t:focus { outline: none; border: 2px solid var(--wine); padding: 0 13px; }
 .evening-card textarea.t:focus { padding: 9px 13px; }
-.evening-two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; }
+.evening-two { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: end; }
 .evening-two:not(:has([data-party])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .evening-two:has([data-party][hidden]) { grid-template-columns: minmax(0, 1fr); }
 

@@ -218,9 +218,9 @@ Lives at `/rsvp/` as an admin-only preview until launch (design: `DESIGNSPEC.md`
 Two steps:
 
 1. **Find the household** in `addresses` with the `find_invitation` database
-   function: by email (case and spaces ignored), or by last name + ZIP (the last
-   name must be a whole word of the envelope name, accents ignored; ZIPs compare
-   without spaces, case or a "-1234" suffix). It returns only the envelope name,
+   function: first by last name + ZIP (the last name must be a whole word of the
+   envelope name, accents ignored; ZIPs compare without spaces, case or a "-1234"
+   suffix), then by email (case and spaces ignored) on a miss or on request. It returns only the envelope name,
    id and Invited count. Several matches → the guest picks one. No match → blocked
    with the contact email.
 2. **Reply** for that household:

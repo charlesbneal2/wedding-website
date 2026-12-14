@@ -69,8 +69,9 @@ redirects to `/rsvp/`, decided then, together with the LAUNCH block in
   gold Marcellus labels; "Open in Google Maps".
 - Right: rose-paper card with a 220px arched top (a full semicircle on phones):
   "Répondez s'il vous plaît" / "Your reply".
-- Step 1, "Let's find your invitation.": Email, then (on a miss or via "Use
-  last name and ZIP instead") Last name + ZIP / Postal code. Several matches →
+- Step 1, "Let's find your invitation. Use the last name and ZIP code it was
+  mailed to.": Last name + ZIP / Postal code, then (on a miss or via "Use email
+  instead") Email. Several matches →
   "Which invitation is yours?" radios. No match → blocked with the contact email.
 - Step 2: "Replying for {envelope name}" with "Not you?"; Name, Email,
   Joyfully accepts / Regretfully declines (neither preselected), Guests (select
